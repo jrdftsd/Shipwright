@@ -104,7 +104,10 @@ Floci stores these settings but does not test them by default. Check them again 
 ## Out of scope
 Real AWS, pushing an image, installing Docker on the server, running the API or Nginx on it, the GitHub login role (step 4), HTTPS, and storing the state file online.
 
-Before step 3c: check the `t3.micro` price and the free plan rules again, and decide whether to turn off T3 "unlimited" mode, which can add a charge when the server stays busy.
+Before step 3c:
+- Check the `t3.micro` price and the free plan rules again
+- Decide whether to turn off T3 "unlimited" mode, which can add a charge when the server stays busy
+- Decide whether to set `http_put_response_hop_limit = 1`, so that a container on the server cannot read the server's AWS credentials
 
 ## Sources
 - Floci 2.8.0: [EC2](https://github.com/floci-io/floci/blob/2.8.0/docs/services/ec2.md), [ECR](https://github.com/floci-io/floci/blob/2.8.0/docs/services/ecr.md), [IAM](https://github.com/floci-io/floci/blob/2.8.0/docs/services/iam.md), [SSM](https://github.com/floci-io/floci/blob/2.8.0/docs/services/ssm.md), [Docker settings](https://github.com/floci-io/floci/blob/2.8.0/docs/configuration/docker.md), [Terraform](https://floci.io/floci/getting-started/terraform/)
