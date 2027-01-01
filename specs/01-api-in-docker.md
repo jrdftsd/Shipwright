@@ -9,11 +9,14 @@ Run a small FastAPI app in a Docker container on my own computer.
 - The container does not run as root
 - The image contains no `.env` file or secrets
 - Dependencies have pinned versions
+- Python 3.12, both in the image and for the tests
+- Test tools are not installed in the image
 
 ## Files to create
 - `app/main.py`
 - `app/test_main.py`
-- `app/requirements.txt`
+- `app/requirements.txt`: what the app needs to run
+- `app/requirements-dev.txt`: the same, plus the test tools
 - `app/Dockerfile`
 - `app/.dockerignore`
 
@@ -24,7 +27,17 @@ Run a small FastAPI app in a Docker container on my own computer.
 4. Build and run the container
 
 ## How I check it
-Run from the project folder:
+Run from the project folder in PowerShell.
+
+Tests:
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r app/requirements-dev.txt
+.venv\Scripts\python -m pytest app
+```
+
+Container:
 
 ```
 docker build -t deploy-api ./app
