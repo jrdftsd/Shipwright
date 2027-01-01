@@ -8,4 +8,20 @@ A personal project for automatically testing and deploying a containerized API t
 FastAPI, Docker, Nginx, Terraform, GitHub Actions, AWS (EC2, ECR, IAM, SSM)
 
 ## Run locally
-Coming with step 1.
+You need Docker. Run this from the project folder:
+
+```powershell
+docker build -t deploy-api ./app
+docker run --rm -p 8000:8000 -e APP_VERSION=1 deploy-api
+```
+
+Then open `http://localhost:8000/health` and `http://localhost:8000/version`. Stop the container with Ctrl+C.
+
+## Run the tests
+You need Python 3.12.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r app/requirements-dev.txt
+.venv\Scripts\python -m pytest app
+```
