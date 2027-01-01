@@ -28,3 +28,10 @@ Read `PLAN.md` first, then the current spec in `specs/`.
 - `.github/workflows/`: CI/CD
 - `specs/`: one spec per roadmap step
 - `docs/decisions.md`: my decisions, written by me
+
+## Starting a task
+- Start with `/start-task` and one sentence about the task, before any code or branch.
+- `docs/skill-map.md` says which skills to run and where to stop for my approval. `docs/skill-map.html` is the visual version.
+- This file and `PLAN.md` win over any skill.
+- Every change goes through a branch and a pull request. Only I merge.
+- After any session that used real AWS, remind me to run `terraform destroy`.

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipwright skill map</title>
+<style>
+:root{color-scheme:light;--bg:#e6eff4;--sheet:#f7fafc;--card:#fff;--ink:#10283a;--mute:#4a6172;--line:#9db4c2;--hair:#cbdae3;--plan:#8a5a00;--build:#0b5fa5;--prove:#0a6b5a;--finish:#5b3fa0;--red:#c4161c;--redbg:#fdecec;--sans:"Segoe UI",system-ui,-apple-system,sans-serif;--head:Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif;--mono:Consolas,ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}
+h1,h2,h3{font-family:var(--head);line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(30px,5vw,44px)}h2{font-size:24px}h3{font-size:16px;margin:0 0 4px}
+p{max-width:72ch;margin:.3em 0 1em}
+a{color:var(--build)}
+code{font:14px/1.4 var(--mono);overflow-wrap:anywhere}
+.band{padding:clamp(20px,3vw,40px) max(3vw,16px)}
+.band+.band{padding-top:0}
+.wrap{max-width:1500px;margin:0 auto}
+.key{color:var(--red);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chips button{font:600 14px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 16px;min-height:44px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chips button:focus-visible,.canvas:focus-visible{outline:3px solid var(--build);outline-offset:2px}
+.canvas{border:1px solid var(--line);border-radius:8px;background-color:var(--sheet);background-image:linear-gradient(#e3edf3 1px,transparent 1px),linear-gradient(90deg,#e3edf3 1px,transparent 1px);background-size:24px 24px;overflow-x:auto}
+.canvas svg{display:block;min-width:1400px;width:100%;height:auto}
+.note{font-size:14px;color:var(--mute);margin:10px 2px 0}
+.dim{opacity:.16}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.grp{display:flex;flex-direction:column;gap:10px}
+.n{background:var(--card);border:1.5px solid var(--c,var(--line));border-radius:6px;padding:9px 12px}
+.n b{font:700 15px/1.3 var(--mono);display:block;overflow-wrap:anywhere}
+.n i{font-style:normal;font-size:13px;color:var(--c,var(--mute));display:block}
+.n span{display:block;font-size:14px;line-height:1.45;color:var(--mute)}
+.n.step b{font-family:var(--head);font-size:16px}
+.n.gate{--c:var(--red);background:var(--redbg);border-width:2px}
+.n.gate b{font-family:var(--head);color:var(--red)}
+.n .lock{color:var(--red);font-weight:600}
+.n.off{border-style:dashed;background:transparent}
+</style>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap">
+<h1>Shipwright skill map</h1>
+<p>Start on the left, pick the lane for your kind of work, and follow its cards to the finish column. START marks a lane's first card. Dashed cards run only when they apply. <span class="key">Red cards mean stop: Claude waits for me.</span></p>
+<div class="chips" id="chips" role="group" aria-label="Highlight cards"></div>
+<div class="canvas" tabindex="0" role="region" aria-label="Skill map, scrolls sideways"><svg id="map" role="img" aria-label="Seven lanes from start to finish. The roadmap step lane passes its build part to the API, infrastructure or pipeline lane. Every lane ends in the same finish column. Red cards are approval gates."></svg></div>
+<p class="note">On a small screen, scroll the map sideways. To run a card, type a slash, the small label, a colon and the card's name, such as <code>/mattpocock-skills:grilling</code>. For cards labelled "on its own", type only the name, such as <code>/security-audit</code>. The full guide is <a href="skill-map.md">skill-map.md</a>.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Red gates</h2>
+<div class="grid" id="gates"></div>
+<p class="note">After any session that used real AWS, Claude reminds me to run <code>terraform destroy</code>.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Roadmap steps</h2>
+<p>Every step starts in lane 1, then builds in the lane shown here. <a href="../PLAN.md">PLAN.md</a> decides the order.</p>
+<div class="grid" id="steps"></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Anytime</h2>
+<div class="grid" id="any" style="gap:22px"></div>
+</div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SP='superpowers',PS='pstack',MP='mattpocock-skills',HU='humanizer',OWN='on its own',HAND='by hand',GATE='gate';
+const NW=244,NH=62,VG=22,TOP=96;
+const SX=212,SW=168,COL={plan:424,build:700,prove:976},FX=1268,FW=284;
+const stages=[[16,'Lane','kind of work','var(--ink)'],[SX,'Start','every branch','var(--mute)'],[COL.plan,'Plan','Stage 1','var(--plan)'],[COL.build,'Build','Stage 2','var(--build)'],[COL.prove,'Prove','Stage 3','var(--prove)'],[FX,'Finish','check, explain, pull request','var(--finish)']];
+// card: [name, pack, description, {opt, start}]
+const O={opt:1},S={start:1},SO={start:1,opt:1};
+const lanes=[
+{t:'1 Roadmap step',w:['The main lane. Only the','current step in PLAN.md'],pill:'all steps',plan:[['is the step unlocked?',GATE,'3c: 3b checklist. 4: main protected',SO],['grilling',MP,'question me until nothing is open'],['research',MP,'AWS or Terraform facts, official docs',O],['write the spec',HAND,'specs/, same format as spec 01'],['I approve the spec',GATE,'nothing is built before this'],['writing-plans',SP,'only if too big for its spec',O]],build:[['build in lane 2, 3 or 4',HAND,'step 6 uses lane 7. 3b has no build']],prove:[],hub:1},
+{t:'2 API or container',w:['app/ and Nginx'],pill:'steps 1, 3a',plan:[],build:[['tdd',MP,'test first, one endpoint at a time',S],['Dockerfile or Nginx',HAND,'when the change includes one',O]],prove:[['build, run, check /health',HAND,'in a container on my computer']],fed:1},
+{t:'3 Infrastructure',w:['infra/, with official','Terraform and AWS docs'],pill:'steps 2, 3c, 4',plan:[],build:[['fmt, validate, plan',HAND,'the three terraform checks',S],['practise on Floci',HAND,'apply and destroy, free and local']],prove:[['blast-radius',PS,'if it touches IAM or networking',O],['plan in simple words',HAND,'what it creates, cost, how to destroy'],['apply or destroy on AWS',GATE,'I approve every single one']],fed:1},
+{t:'4 Pipeline, rollback',w:['.github/workflows/'],pill:'steps 4, 5',plan:[['blast-radius',PS,'what could it break or expose?',S]],build:[['write the workflow',HAND,'OIDC, least privilege, pinned actions']],prove:[['deploy a broken version',HAND,'step 5: it must roll back by itself',O]],fed:1},
+{t:'5 Bug, failed deploy',w:['Broken, or a red run'],pill:'any time',plan:[['systematic-debugging',SP,'cause first: Actions log, then SSM',S]],build:[['tdd',PS,'failing test, then fix, if practical',O]],prove:[['checks of the lane it touches',HAND,'with that lane\'s red gates']]},
+{t:'6 Small fix',w:['One file, obvious cause.','Never infra, IAM, secrets,','workflows or Dockerfile'],pill:'any time',plan:[],build:[['make the fix',HAND,'the smallest change that works',S]],prove:[['read the diff',HAND,'nothing else changed']]},
+{t:'7 Docs only',w:['Markdown and the map'],pill:'step 6, any time',plan:[],build:[['edit the docs',HAND,'decisions.md stays in my own words',S]],prove:[['check commands and links',HAND,'every one of them'],['git diff --check',HAND,'catches whitespace errors']]}
+];
+const finish=[
+['verification-before-completion',SP,'run the checks, read the output'],
+['code-review medium',OWN,'one pass. Lanes 6 and 7 skip it',O],
+['security-audit',OWN,'infra, IAM, workflows, Docker, secrets',O],
+['teach',PS,'after a step: I can explain each file',O],
+['decision questions',HAND,'I write decisions.md myself',O],
+['pr',MP,'writes the pull request text'],
+['humanizer',HU,'removes AI-sounding wording'],
+['push and open the PR',GATE,'I say yes first'],
+['merge to main',GATE,'only me. From step 4 it deploys'],
+['terraform destroy reminder',HAND,'if the session used real AWS',O]];
+
+let y=TOP,rows='',edges='',nodes='',hub=null;const fed=[];
+const node=(x,y,[name,pack,desc,f={}],c)=>{
+  const g=pack===GATE,col=g?'var(--red)':c,tag=(tx,w,t)=>`<rect x="${tx}" y="${y-8}" width="${w}" height="16" rx="3" fill="${col}"/><text x="${tx+w/2}" y="${y+4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${t}</text>`;
+  nodes+=`<g class="nd" data-pack="${esc(pack)}"><rect class="box" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${g?'var(--redbg)':'var(--card)'}" stroke="${col}" stroke-width="${g?2.4:1.6}" ${f.opt?'stroke-dasharray="6 4"':''}/>`+
+  `<text x="${x+12}" y="${y+21}" font-family="var(--mono)" font-weight="700" font-size="${name.length>26?12.5:14}" fill="${g?'var(--red)':'var(--ink)'}">${esc(name)}</text>`+
+  `<text x="${x+12}" y="${y+37}" font-size="12" font-weight="600" fill="${col}">${g?'stop, wait for me':esc(pack)}</text>`+
+  `<text x="${x+12}" y="${y+53}" font-size="12" fill="var(--mute)">${esc(desc)}</text>`+
+  (f.start?tag(x+NW-54,46,'START'):'')+(g?tag(x+NW-(f.start?100:50),42,'STOP'):'')+`</g>`;
+};
+// leaves the last card of one stage and enters the first card of the next
+const arrow=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1}${y1===y2?'':` H${x2-20} V${y2}`} H${x2-1}" fill="none" stroke="var(--line)" stroke-width="1.8" marker-end="url(#ah)"/>`;
+const down=(x,y1,y2)=>`<path d="M${x} ${y1} V${y2-1}" stroke="var(--line)" stroke-width="1.8" fill="none" marker-end="url(#ah)"/>`;
+lanes.forEach((L,i)=>{
+  const len=Math.max(L.plan.length,L.build.length,L.prove.length);
+  const h=Math.max(len*(NH+VG)-VG+44,62+L.w.length*17+38);
+  const ny=y+22,cy=ny+NH/2;
+  if(i) rows+=`<line x1="16" x2="${FX-16}" y1="${y}" y2="${y}" stroke="var(--hair)"/>`;
+  rows+=`<text x="16" y="${y+34}" font-family="var(--head)" font-weight="700" font-size="17">${esc(L.t)}</text>`+L.w.map((t,k)=>`<text x="16" y="${y+54+k*17}" font-size="12.5" fill="var(--mute)">${esc(t)}</text>`).join('');
+  const py=y+46+L.w.length*17,pw=L.pill.length*6.6+20;
+  rows+=`<g class="pill"><rect class="box" x="16" y="${py}" width="${pw}" height="22" rx="11" fill="var(--ink)"/><text x="${16+pw/2}" y="${py+15.5}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${esc(L.pill)}</text></g>`;
+  let prev=SX+SW,from=cy;
+  for(const k of ['plan','build','prove']){
+    if(!L[k].length) continue;
+    edges+=arrow(prev,from,COL[k],cy);
+    L[k].forEach((n,j)=>{
+      const yy=ny+j*(NH+VG);
+      node(COL[k],yy,n,`var(--${k})`);
+      if(j) edges+=down(COL[k]+NW/2,yy-VG,yy);
+    });
+    prev=COL[k]+NW;from=cy+(L[k].length-1)*(NH+VG);
+  }
+  if(L.hub) hub={x:COL.build+NW/2,y1:ny+NH,y2:y+h-11}; else edges+=arrow(prev,from,FX,from);
+  if(L.fed) fed.push(cy);
+  y+=h;
+});
+const bottom=y;
+// lane 1 hands its build part to lanes 2, 3 and 4
+const gx=COL.plan-22,last=fed[fed.length-1];
+const link=`<g id="handoff"><path d="M${hub.x} ${hub.y1} V${hub.y2} H${gx} V${last}" fill="none" stroke="var(--build)" stroke-width="3" stroke-linejoin="round"/>`+fed.map(cy=>`<circle cx="${gx}" cy="${cy}" r="6" fill="var(--build)"/>`).join('')+
+`<text x="${hub.x+14}" y="${hub.y1+34}" font-size="13" font-weight="600" fill="var(--build)">The blue line hands the approved spec</text><text x="${hub.x+14}" y="${hub.y1+52}" font-size="13" font-weight="600" fill="var(--build)">to lane 2, 3 or 4 for the build part.</text></g>`;
+// start column
+const st=[['/start-task',1],['finds the roadmap step'],['asks me questions'],['proposes the lane'],['waits for my yes'],[''],['git switch main',1],['git pull',1],['git switch -c',1],['feature/<name>',1],[''],['or fix/ docs/ chore/'],[''],['One branch and one PR'],['for each roadmap step']];
+const start=`<rect x="${SX}" y="${TOP}" width="${SW}" height="${bottom-TOP-8}" rx="8" fill="var(--card)" stroke="var(--mute)" stroke-dasharray="2 5"/>`+st.map(([t,m],i)=>`<text class="st" x="${SX+SW/2}" y="${TOP+96+i*21}" text-anchor="middle" font-size="${m?13.5:12.5}" ${m?'font-family="var(--mono)" font-weight="700" fill="var(--ink)"':'fill="var(--mute)"'}>${esc(t)}</text>`).join('');
+// finish column
+const fx=FX+(FW-NW)/2,pitch=NH+44;
+let fin=`<rect x="${FX}" y="${TOP}" width="${FW}" height="${bottom-TOP-8}" rx="8" fill="#f1eef9" stroke="var(--finish)" stroke-opacity=".5"/>`;
+finish.forEach((f,i)=>{
+  const yy=TOP+26+i*pitch;
+  node(fx,yy,f,'var(--finish)');
+  if(i) edges+=down(fx+NW/2,yy-pitch+NH,yy);
+});
+const ly=TOP+26+finish.length*pitch;
+fin+=['A review changed something?','Run the first card again.','','I asked for changes?','Back to the lane\'s Build cards.'].map((t,i)=>`<text class="st" x="${FX+FW/2}" y="${ly+14+i*19}" text-anchor="middle" font-size="13" font-weight="${i%3?400:600}" fill="var(--ink)">${esc(t)}</text>`).join('');
+// headers
+const head=`<line x1="16" x2="${FX+FW}" y1="72" y2="72" stroke="var(--line)"/>`+stages.map(([x,t,s,c])=>`<text x="${x}" y="38" font-family="var(--head)" font-weight="700" font-size="19" fill="${c}">${esc(t)}</text><text x="${x}" y="57" font-size="12.5" fill="var(--mute)">${esc(s)}</text>`).join('');
+const svg=document.getElementById('map');
+svg.setAttribute('viewBox',`0 0 ${FX+FW+16} ${bottom+10}`);
+svg.innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b8596"/></marker></defs><g font-family="var(--sans)" fill="var(--ink)">${head}${rows}${start}${fin}${edges}${link}${nodes}</g>`;
+
+// highlight chips
+const packs=[['all','All cards'],[GATE,'Red gates'],[MP,MP],[SP,SP],[PS,PS],[OWN,'code-review, security-audit'],[HAND,'by hand']];
+const chips=document.getElementById('chips');
+chips.innerHTML=packs.map(([p,t])=>`<button type="button" data-p="${esc(p)}" aria-pressed="${p==='all'}">${esc(t)}</button>`).join('');
+chips.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const p=b.dataset.p;
+  chips.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  svg.querySelectorAll('.nd').forEach(n=>n.classList.toggle('dim',p!=='all'&&n.dataset.pack!==p));
+});
+
+// red gates
+document.getElementById('gates').innerHTML=[
+['apply or destroy on real AWS','It costs money or deletes things.'],
+['A new AWS service','Any service that PLAN.md does not list.'],
+['Any AWS port other than 80','Ports on my own computer are fine when an approved spec names them.'],
+['Push a branch or open a PR','The repo is public.'],
+['Merge to main','Only I merge. From step 4, a merge is a deployment.'],
+['Start step 3c','The step 3b checklist in PLAN.md must be ticked.'],
+['Start step 4','main must be protected, as PLAN.md says.'],
+['Build a roadmap step','I approve its spec first.']
+].map(([t,d])=>`<div class="n gate"><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('');
+
+// roadmap steps
+document.getElementById('steps').innerHTML=[
+['1 API in Docker','builds in lane 2','Docker running, Python 3.12, pytest in .venv'],
+['2 Terraform on Floci','builds in lane 3, Floci only','Docker running, Terraform, the Floci image'],
+['3a Nginx on my computer','builds in lane 2','Docker running'],
+['3b AWS account','no build lane, I tick the checklist','An MFA app'],
+['3c Real deploy by hand','builds in lane 3','Docker running, Terraform, AWS CLI','Needs the 3b checklist'],
+['4 GitHub Actions','builds in lane 4, and 3 for the login role','Same as 3c, plus the GitHub CLI','Needs main protected'],
+['5 Rollback','builds in lane 4','Same as step 4'],
+['6 README and demo video','builds in lane 7','A screen recorder']
+].map(([t,l,d,k])=>`<div class="n step" style="--c:var(--build)"><b>${esc(t)}</b><i>${esc(l)}</i><span>${esc(d)}</span>${k?`<span class="lock">Stop: ${esc(k)}</span>`:''}</div>`).join('');
+
+// anytime
+const card=([n,p,d,o={}],c)=>`<div class="n${o.off?' off':''}" style="--c:${c}"><b>${o.href?`<a href="${esc(o.href)}">${esc(n)}</a>`:esc(n)}</b><i>${esc(p)}</i><span>${esc(d)}</span></div>`;
+const X={off:1},doc=h=>({href:h});
+document.getElementById('any').innerHTML=[
+['Understand something','var(--plan)',[['teach',PS,'explain it until I can explain it'],['how',PS,'how this part works'],['why',PS,'why it was built this way'],['security-audit',OWN,'answers one security question']]],
+['No skill, use official docs','var(--build)',[['Terraform','HashiCorp','language and commands',doc('https://developer.hashicorp.com/terraform/docs')],['AWS provider','Terraform Registry','every AWS resource',doc('https://registry.terraform.io/providers/hashicorp/aws/latest/docs')],['AWS','Amazon','EC2, ECR, IAM, SSM',doc('https://docs.aws.amazon.com/')],['Docker','Docker','images and containers',doc('https://docs.docker.com/')],['GitHub Actions','GitHub','workflows and OIDC',doc('https://docs.github.com/en/actions')],['Floci','floci-io','free local AWS practice',doc('https://github.com/floci-io/floci')]]],
+['Skip here','var(--mute)',[['test-driven-development',SP,'mattpocock-skills:tdd replaces it',X],['brainstorming',SP,'grilling replaces it',X],['poteto-mode, arena, swarm, thermos, interrogate',PS,'several agents',X],['subagent-driven-development, dispatching-parallel-agents',SP,'several agents',X],['code-review at max or ultra',OWN,'many agents',X],['full security-audit',OWN,'dozens of agents',X],['impeccable, frontend-design, design-taste-frontend','website design','this project has no website',X],['ship, steward',OWN,'watch a PR for days',X]]]
+].map(([t,c,l])=>`<div class="grp"><h3>${esc(t)}</h3>${l.map(x=>card(x,c)).join('')}</div>`).join('');
+}
+</script>
+</body>
+</html>
