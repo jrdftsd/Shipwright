@@ -27,9 +27,12 @@ Terraform prints the repository address, the server ID and the server's public a
 
 ### Floci
 - It runs from a Docker Compose file, pinned to version `2.8.0`
-- Port 4566 is open on `127.0.0.1` only, so other devices cannot reach it
+- It opens three ports, all on `127.0.0.1` only, so other devices cannot reach them:
+  - 4566: Floci itself
+  - 5100: its ECR helper container. Floci uses the next free port up to 5199 if this one is taken
+  - 2200: the fake server's SSH port. Floci always opens it and has no setting to turn it off. Nothing answers there, because the fake server has no SSH program. Floci uses the next free port up to 2299 if this one is taken
 - It uses my Docker socket, because each fake server is a real container. That gives Floci full control of Docker on my computer, so I stop it after each session
-- It opens no extra ports for the server, because nothing listens on port 80 yet
+- It does not open a local port for the server's port 80, because nothing listens there yet
 - Its ECR helper container stops when Floci stops
 - It keeps everything in memory. Stopping it deletes the fake resources
 
@@ -83,8 +86,10 @@ Create and destroy:
 Stop Floci, always after `destroy`:
 
 ```
-docker compose -f infra/floci/compose.yaml down
+docker compose -f infra/floci/compose.yaml down -v
 ```
+
+`-v` also deletes Floci's own data volume. One empty Docker network, `floci-aws-vpc-...`, stays behind. Floci removes it the next time it starts.
 
 If Floci stops before `destroy`, Terraform still remembers resources that are gone. In this step only, the fix is to delete `infra/terraform.tfstate` and `infra/terraform.tfstate.backup`. Never do that on real AWS: the resources would keep running and keep costing money.
 
