@@ -1,0 +1,16 @@
+# Runs Floci, a local copy of AWS, for practising Terraform.
+services:
+  floci:
+    image: floci/floci:2.8.0
+    ports:
+      # 127.0.0.1 keeps other devices on the network out.
+      - "127.0.0.1:4566:4566"
+    volumes:
+      # Floci starts each fake server as a container, so it needs Docker.
+      # This gives it full control of Docker. Stop it after each session.
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # Do not open extra ports on this computer for the fake server.
+      FLOCI_SERVICES_EC2_PUBLISH_SECURITY_GROUP_PORTS: "false"
+      # Stop the ECR helper container when Floci stops.
+      FLOCI_SERVICES_ECR_KEEP_RUNNING_ON_SHUTDOWN: "false"
