@@ -2,20 +2,25 @@
 
 A personal project for automatically testing and deploying a containerized API to AWS, with rollback when a release is unhealthy.
 
-**Status:** in progress, step 2 of 6. See [PLAN.md](PLAN.md) for the architecture and roadmap.
+**Status:** in progress, step 3 of 6. See [PLAN.md](PLAN.md) for the architecture and roadmap.
 
 ## Planned stack
 FastAPI, Docker, Nginx, Terraform, GitHub Actions, AWS (EC2, ECR, IAM, SSM)
 
 ## Run locally
-You need Docker. Run this from the project folder:
+You need Docker. This starts the API with Nginx in front of it. Run it from the project folder:
 
 ```powershell
-docker build -t deploy-api ./app
-docker run --rm -p 8000:8000 -e APP_VERSION=1 deploy-api
+docker compose up --build -d
 ```
 
-Then open `http://localhost:8000/health` and `http://localhost:8000/version`. Stop the container with Ctrl+C.
+Then open `http://localhost/health` and `http://localhost/version`. If you see error 502, the API is still starting, so wait a second and refresh.
+
+Stop both containers:
+
+```powershell
+docker compose down
+```
 
 ## Run the tests
 You need Python 3.12.
