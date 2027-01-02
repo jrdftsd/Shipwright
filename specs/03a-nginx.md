@@ -19,7 +19,8 @@ Put Nginx in front of the API on my own computer, so that every request reaches 
 ### What Nginx does
 - It passes every path to the API, including FastAPI's own pages `/docs`, `/redoc` and `/openapi.json`. They will be public from step 3c. They only describe `/health` and `/version`
 - It does not show its version number in responses
-- If the API is down, Nginx answers with error 502
+- If the API is down, Nginx stops trying to connect after 2 seconds and answers with error 504. Its default is 60 seconds
+- While the API is still starting, Nginx answers with error 502
 
 ### Root
 - The API container still does not run as root
@@ -53,7 +54,7 @@ The first second can give error 502, because Compose does not wait until the API
 | `curl.exe -i http://localhost/health` | Status 200, `Server: nginx` and `{"status":"ok"}` |
 | `curl.exe http://localhost/version` | `{"version":"1"}` |
 | `curl.exe http://localhost:8000/health` | It cannot connect |
-| `docker compose ps` | Port 80 on `127.0.0.1` for `nginx`, and no open port for `api` |
+| `docker compose ps` | `127.0.0.1:80->80/tcp` for `nginx`, and only `8000/tcp` for `api`. Without an address in front, that port is not open on my computer |
 | `docker compose exec api id -u` | A number other than 0, so not root |
 | `docker compose exec nginx ps` | One main process as `root`, the worker processes as `nginx` |
 
@@ -62,7 +63,7 @@ Then stop only the API:
 | Command | What it should show |
 |---|---|
 | `docker compose stop api` | The API stops, Nginx keeps running |
-| `curl.exe -i http://localhost/health` | Status 502 from Nginx |
+| `curl.exe -i http://localhost/health` | Status 504 from Nginx, after about 2 seconds |
 
 Stop and remove both containers:
 
@@ -85,5 +86,5 @@ Before step 4:
 - With this config, Nginx looks up the address of `api` only when it starts. A new API container can get a new address, so each deploy must also restart or reload Nginx
 
 ## Sources
-- Nginx: [passing requests](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [hiding the version](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens), [address changes](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve)
+- Nginx: [passing requests](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [hiding the version](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens), [time limit for connecting](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_connect_timeout), [address changes](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve)
 - Docker: [official Nginx image](https://hub.docker.com/_/nginx), [image without root](https://hub.docker.com/r/nginxinc/nginx-unprivileged), [start order in Compose](https://docs.docker.com/compose/how-tos/startup-order/)
