@@ -11,6 +11,7 @@ Put Nginx in front of the API on my own computer, so that every request reaches 
 - `nginx` is the official image, pinned to `nginx:1.30.9-alpine`
 - Our Nginx config is one file, mounted into the container as read-only. We do not build our own Nginx image, so AWS does not need a second ECR repository
 - Compose starts `api` before `nginx`, because Nginx stops with an error if it cannot find the name `api` when it starts
+- When `docker compose up --build -d` replaces the `api` container, it also restarts `nginx`. Nginx looks up the address of `api` only when it starts, and a new container can get a new address. This does not work if the command names only `api`
 
 ### Who can reach what
 - Nginx opens port 80 on `127.0.0.1` only, so other devices cannot reach it
@@ -58,6 +59,14 @@ The first second can give error 502, because Compose does not wait until the API
 | `docker compose exec api id -u` | A number other than 0, so not root |
 | `docker compose exec nginx ps` | One main process as `root`, the worker processes as `nginx` |
 
+Start a new version. Change `APP_VERSION` to `"2"` in `compose.yaml` first, and change it back after:
+
+| Command | What it should show |
+|---|---|
+| `docker compose up --build -d` | The API is replaced and Nginx restarts |
+| `docker compose ps` | Both containers have been up for only a few seconds |
+| `curl.exe http://localhost/version` | `{"version":"2"}` |
+
 Then stop only the API:
 
 | Command | What it should show |
@@ -83,7 +92,7 @@ Before step 3c:
 - Decide whether the containers start again by themselves after the server restarts
 
 Before step 4:
-- With this config, Nginx looks up the address of `api` only when it starts. A new API container can get a new address, so each deploy must also restart or reload Nginx
+- Compose restarts Nginx only when `docker compose up` runs without a service name. If the deploy replaces the API container another way, it must also restart or reload Nginx
 
 ## Sources
 - Nginx: [passing requests](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [hiding the version](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens), [time limit for connecting](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_connect_timeout), [address changes](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve)

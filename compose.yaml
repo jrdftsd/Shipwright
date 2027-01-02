@@ -15,5 +15,9 @@ services:
       # "ro" means read-only: the container cannot change our config.
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      # Nginx stops with an error if it cannot find "api" when it starts.
-      - api
+      api:
+        # Nginx stops with an error if it cannot find "api" when it starts.
+        condition: service_started
+        # Nginx looks up the address of "api" only when it starts. So when
+        # "docker compose up" replaces the api container, it restarts Nginx too.
+        restart: true
