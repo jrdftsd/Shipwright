@@ -26,4 +26,4 @@ Decision: Using the official image, where the Nginx main process runs as root.
 
 Why: The official image is newer, and it has the latest bug fixes and security patches.
 
-What I gave up: Using the no-root version, since it is older and might have known bugs or security holes that hackers can use to break in.
+What I gave up: A rootless setup. If the Nginx main process were hacked, the hacker would have root privileges inside the container.
