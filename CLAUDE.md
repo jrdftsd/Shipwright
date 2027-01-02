@@ -24,6 +24,7 @@ Read `PLAN.md` first, then the current spec in `specs/`.
 
 ## Folders
 - `app/`: FastAPI app, tests, Dockerfile
+- `nginx/`: Nginx config
 - `infra/`: Terraform
 - `.github/workflows/`: CI/CD
 - `specs/`: one spec per roadmap step

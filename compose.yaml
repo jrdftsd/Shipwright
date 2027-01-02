@@ -1,0 +1,19 @@
+# Runs the API behind Nginx on this computer.
+services:
+  api:
+    build: ./app
+    image: deploy-api
+    environment:
+      APP_VERSION: "1"
+
+  nginx:
+    image: nginx:1.30.9-alpine
+    ports:
+      # 127.0.0.1 keeps other devices on the network out.
+      - "127.0.0.1:80:80"
+    volumes:
+      # "ro" means read-only: the container cannot change our config.
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      # Nginx stops with an error if it cannot find "api" when it starts.
+      - api
